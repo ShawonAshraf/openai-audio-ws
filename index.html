@@ -320,13 +320,17 @@
 
         connectBtn.onclick = async () => {
             try {
+                console.log('[Connect] Requesting microphone permission...');
                 // Request microphone permission
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                console.log('[Connect] Microphone permission granted');
                 stream.getTracks().forEach(track => track.stop()); // Stop for now
 
+                console.log('[Connect] Establishing WebSocket connection...');
                 ws = new WebSocket('ws://localhost:8000/ws');
 
                 ws.onopen = () => {
+                    console.log('[WebSocket] Connection established');
                     updateStatus('Connected - Ready to record', 'connected');
                     connectBtn.disabled = true;
                     recordBtn.disabled = false;
@@ -335,15 +339,18 @@
 
                 ws.onmessage = async (event) => {
                     const data = JSON.parse(event.data);
+                    console.log('[WebSocket] Received message:', data.type, data);
                     logEvent(`Received: ${data.type}`);
 
                     if (data.type === 'ready') {
-                        console.log('Server is ready');
+                        console.log('[Server] Server is ready');
                     } else if (data.type === 'response.audio.delta') {
                         // Accumulate audio chunks
+                        console.log('[Audio] Received audio delta, chunk size:', data.delta.length);
                         receivedAudioChunks.push(data.delta);
                     } else if (data.type === 'response.audio_transcript.delta') {
                         // Update assistant transcript
+                        console.log('[Transcript] Assistant delta:', data.delta);
                         if (assistantTranscript.classList.contains('empty')) {
                             assistantTranscript.classList.remove('empty');
                             assistantTranscript.textContent = data.delta;
@@ -351,6 +358,8 @@
                             assistantTranscript.textContent += data.delta;
                         }
                     } else if (data.type === 'response_complete') {
+                        console.log('[Response] Response complete. Total audio chunks:', receivedAudioChunks.length);
+                        console.log('[Response] Transcript:', data.transcript);
                         updateStatus('Response complete - Ready to record', 'connected');
                         if (data.transcript) {
                             assistantTranscript.textContent = data.transcript;
@@ -359,6 +368,7 @@
                         
                         // Play the accumulated audio
                         if (receivedAudioChunks.length > 0) {
+                            console.log('[Audio] Playing accumulated audio chunks...');
                             await playAudioChunks(receivedAudioChunks);
                             receivedAudioChunks = [];
                         }
@@ -366,17 +376,19 @@
                         recordBtn.disabled = false;
                     } else if (data.type === 'conversation.item.input_audio_transcription.completed') {
                         // User's speech transcript
+                        console.log('[Transcript] User transcript:', data.transcript);
                         if (data.transcript) {
                             userTranscript.textContent = data.transcript;
                             userTranscript.classList.remove('empty');
                         }
                     } else if (data.type === 'error') {
+                        console.error('[Error] Server error:', data.message);
                         updateStatus(`Error: ${data.message}`, 'disconnected');
-                        console.error('Error:', data.message);
                     }
                 };
 
                 ws.onclose = () => {
+                    console.log('[WebSocket] Connection closed');
                     updateStatus('Disconnected', 'disconnected');
                     connectBtn.disabled = false;
                     recordBtn.disabled = true;
@@ -385,22 +397,24 @@
                 };
 
                 ws.onerror = (error) => {
-                    console.error('WebSocket error:', error);
+                    console.error('[WebSocket] Connection error:', error);
                     updateStatus('Connection error', 'disconnected');
                     logEvent('WebSocket error');
                 };
 
             } catch (err) {
-                console.error('Error accessing microphone:', err);
+                console.error('[Connect] Error accessing microphone:', err);
                 alert('Could not access microphone. Please grant permission.');
             }
         };
 
         recordBtn.onclick = async () => {
             try {
+                console.log('[Record] Starting recording...');
                 audioChunks = [];
                 receivedAudioChunks = [];
                 
+                console.log('[Record] Requesting audio stream with config: sampleRate=24000, mono');
                 const stream = await navigator.mediaDevices.getUserMedia({ 
                     audio: {
                         sampleRate: 24000,
@@ -410,35 +424,46 @@
                     } 
                 });
 
+                console.log('[Record] Audio stream acquired, creating MediaRecorder');
                 mediaRecorder = new MediaRecorder(stream);
 
                 mediaRecorder.ondataavailable = (event) => {
                     if (event.data.size > 0) {
+                        console.log('[Record] Audio chunk available, size:', event.data.size);
                         audioChunks.push(event.data);
                     }
                 };
 
                 mediaRecorder.onstop = async () => {
+                    console.log('[Record] Recording stopped. Processing audio...');
                     updateStatus('Processing audio...', 'processing');
                     
                     // Stop all tracks
                     stream.getTracks().forEach(track => track.stop());
+                    console.log('[Record] Audio tracks stopped');
                     
                     // Create a blob from recorded chunks
                     const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    console.log('[Record] Created audio blob, size:', audioBlob.size, 'bytes');
                     
                     // Convert to PCM16
+                    console.log('[Record] Converting to PCM16...');
                     const pcm16Data = await convertToPCM16(audioBlob);
+                    console.log('[Record] PCM16 conversion complete, size:', pcm16Data.byteLength, 'bytes');
                     
                     // Send to server
                     if (ws && ws.readyState === WebSocket.OPEN) {
+                        console.log('[Record] Sending audio to server via WebSocket');
                         ws.send(pcm16Data);
                         logEvent('Sent audio to server');
                         updateStatus('Waiting for response...', 'processing');
+                    } else {
+                        console.error('[Record] WebSocket not open, cannot send audio');
                     }
                 };
 
                 mediaRecorder.start();
+                console.log('[Record] MediaRecorder started');
                 startTimer();
                 updateStatus('Recording... Speak now', 'recording');
                 recordBtn.disabled = true;
@@ -446,34 +471,43 @@
                 logEvent('Recording started');
 
             } catch (err) {
-                console.error('Error starting recording:', err);
+                console.error('[Record] Error starting recording:', err);
                 alert('Could not start recording. Please check microphone permissions.');
             }
         };
 
         stopBtn.onclick = () => {
+            console.log('[Stop] Stop button clicked');
             if (mediaRecorder && mediaRecorder.state === 'recording') {
+                console.log('[Stop] Stopping MediaRecorder...');
                 mediaRecorder.stop();
                 stopBtn.disabled = true;
                 stopTimer();
                 logEvent('Recording stopped');
+            } else {
+                console.warn('[Stop] MediaRecorder not in recording state:', mediaRecorder?.state);
             }
         };
 
         async function convertToPCM16(audioBlob) {
+            console.log('[Convert] Starting PCM16 conversion...');
             // Create an audio context
             if (!audioContext) {
                 audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+                console.log('[Convert] Created AudioContext with sampleRate:', audioContext.sampleRate);
             }
 
             // Convert blob to array buffer
             const arrayBuffer = await audioBlob.arrayBuffer();
+            console.log('[Convert] Converted blob to ArrayBuffer, size:', arrayBuffer.byteLength);
             
             // Decode audio data
             const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+            console.log('[Convert] Decoded audio data. Duration:', audioBuffer.duration, 'seconds, Sample rate:', audioBuffer.sampleRate);
             
             // Get the audio data (first channel)
             const channelData = audioBuffer.getChannelData(0);
+            console.log('[Convert] Got channel data, samples:', channelData.length);
             
             // Convert to 16-bit PCM
             const pcm16 = new Int16Array(channelData.length);
@@ -483,13 +517,16 @@
                 pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
             }
             
+            console.log('[Convert] PCM16 conversion complete. Output size:', pcm16.buffer.byteLength, 'bytes');
             return pcm16.buffer;
         }
 
         async function playAudioChunks(base64Chunks) {
             try {
+                console.log('[Playback] Playing audio chunks. Total chunks:', base64Chunks.length);
                 // Combine all base64 chunks
                 const combinedBase64 = base64Chunks.join('');
+                console.log('[Playback] Combined base64 length:', combinedBase64.length);
                 
                 // Convert base64 to binary
                 const binaryString = atob(combinedBase64);
@@ -497,24 +534,28 @@
                 for (let i = 0; i < binaryString.length; i++) {
                     bytes[i] = binaryString.charCodeAt(i);
                 }
+                console.log('[Playback] Converted to binary, size:', bytes.length, 'bytes');
                 
                 // Convert PCM16 to WAV
                 const wavBlob = createWavBlob(bytes, 24000);
+                console.log('[Playback] Created WAV blob, size:', wavBlob.size, 'bytes');
                 const audioUrl = URL.createObjectURL(wavBlob);
                 
                 audioPlayer.src = audioUrl;
                 audioPlayerContainer.style.display = 'block';
+                console.log('[Playback] Starting audio playback...');
                 audioPlayer.play();
                 
                 logEvent('Playing audio response');
                 
             } catch (err) {
-                console.error('Error playing audio:', err);
+                console.error('[Playback] Error playing audio:', err);
                 logEvent('Error playing audio');
             }
         }
 
         function createWavBlob(pcm16Data, sampleRate) {
+            console.log('[WAV] Creating WAV blob. Sample rate:', sampleRate, 'Data size:', pcm16Data.length);
             const numChannels = 1;
             const bitsPerSample = 16;
             const byteRate = sampleRate * numChannels * bitsPerSample / 8;
