@@ -1,4 +1,5 @@
 import json
+import base64
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 import websockets
@@ -44,7 +45,13 @@ async def websocket_endpoint(websocket: WebSocket):
             data = await websocket.receive()
             
             if "bytes" in data:
-                logger.info("Received audio data from client, connecting to OpenAI...")
+                audio_size = len(data["bytes"])
+                logger.info(f"Received audio data from client: {audio_size} bytes, connecting to OpenAI...")
+                
+                if audio_size == 0:
+                    logger.warning("Audio data is empty!")
+                    await websocket.send_json({"type": "error", "message": "Audio data is empty"})
+                    continue
                 
                 # Connect to OpenAI Realtime API
                 async with websockets.connect(
@@ -71,10 +78,12 @@ async def websocket_endpoint(websocket: WebSocket):
                     }
                     await openai_ws.send(json.dumps(session_update))
                     
-                    # Send the audio data
+                    # Send the audio data (base64 encoded)
+                    audio_base64 = base64.b64encode(data["bytes"]).decode('utf-8')
+                    logger.debug(f"Sending audio buffer: {len(audio_base64)} chars base64 ({len(data['bytes'])} bytes raw)")
                     audio_append = {
                         "type": "input_audio_buffer.append",
-                        "audio": data["bytes"].hex()
+                        "audio": audio_base64
                     }
                     await openai_ws.send(json.dumps(audio_append))
                     
