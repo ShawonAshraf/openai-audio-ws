@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio-to-Audio Chat</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2rem;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9rem;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .status.disconnected {
+            background: #fee;
+            color: #c33;
+        }
+
+        .status.connected {
+            background: #efe;
+            color: #3c3;
+        }
+
+        .status.recording {
+            background: #ffeaa7;
+            color: #d63031;
+            animation: pulse 1.5s infinite;
+        }
+
+        .status.processing {
+            background: #74b9ff;
+            color: #0984e3;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .transcript-section {
+            margin-top: 20px;
+        }
+
+        .transcript-section h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .transcript {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            min-height: 60px;
+            color: #555;
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+
+        .transcript.empty {
+            color: #aaa;
+            font-style: italic;
+        }
+
+        .audio-player {
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        audio {
+            width: 100%;
+            border-radius: 10px;
+            outline: none;
+        }
+
+        .recording-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .recording-dot {
+            width: 12px;
+            height: 12px;
+            background: #d63031;
+            border-radius: 50%;
+            animation: blink 1s infinite;
+            display: none;
+        }
+
+        .recording-dot.active {
+            display: block;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .timer {
+            font-family: 'Courier New', monospace;
+            font-size: 1.2rem;
+            color: #666;
+        }
+
+        .events-log {
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 10px;
+            font-size: 0.85rem;
+            font-family: 'Courier New', monospace;
+            color: #555;
+        }
+
+        .events-log h3 {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .event-item {
+            padding: 5px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .event-item:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ Audio Chat</h1>
+        <p class="subtitle">Voice conversation with AI</p>
+
+        <div id="status" class="status disconnected">Disconnected</div>
+
+        <div class="recording-indicator">
+            <div id="recordingDot" class="recording-dot"></div>
+            <div id="timer" class="timer">00:00</div>
+        </div>
+
+        <div class="controls">
+            <button id="connectBtn" class="btn-primary">Connect</button>
+            <button id="recordBtn" class="btn-primary" disabled>Start Recording</button>
+            <button id="stopBtn" class="btn-danger" disabled>Stop Recording</button>
+        </div>
+
+        <div class="transcript-section">
+            <h3>User (You):</h3>
+            <div id="userTranscript" class="transcript empty">Your speech will appear here...</div>
+        </div>
+
+        <div class="transcript-section">
+            <h3>Assistant:</h3>
+            <div id="assistantTranscript" class="transcript empty">Assistant response will appear here...</div>
+        </div>
+
+        <div id="audioPlayerContainer" style="display: none;">
+            <audio id="audioPlayer" controls></audio>
+        </div>
+
+        <div class="events-log" style="display: none;">
+            <h3>Event Log (Debug)</h3>
+            <div id="eventsLog"></div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let audioContext = null;
+        let recordingStartTime = null;
+        let timerInterval = null;
+
+        const statusDiv = document.getElementById('status');
+        const connectBtn = document.getElementById('connectBtn');
+        const recordBtn = document.getElementById('recordBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const userTranscript = document.getElementById('userTranscript');
+        const assistantTranscript = document.getElementById('assistantTranscript');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const audioPlayerContainer = document.getElementById('audioPlayerContainer');
+        const recordingDot = document.getElementById('recordingDot');
+        const timerDisplay = document.getElementById('timer');
+        const eventsLog = document.getElementById('eventsLog');
+
+        let receivedAudioChunks = [];
+
+        function updateStatus(text, className) {
+            statusDiv.textContent = text;
+            statusDiv.className = `status ${className}`;
+        }
+
+        function updateTimer() {
+            if (!recordingStartTime) return;
+            const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const seconds = (elapsed % 60).toString().padStart(2, '0');
+            timerDisplay.textContent = `${minutes}:${seconds}`;
+        }
+
+        function startTimer() {
+            recordingStartTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+            recordingDot.classList.add('active');
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            recordingStartTime = null;
+            timerDisplay.textContent = '00:00';
+            recordingDot.classList.remove('active');
+        }
+
+        function logEvent(message) {
+            console.log(message);
+            const eventDiv = document.createElement('div');
+            eventDiv.className = 'event-item';
+            eventDiv.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            eventsLog.appendChild(eventDiv);
+            eventsLog.scrollTop = eventsLog.scrollHeight;
+        }
+
+        connectBtn.onclick = async () => {
+            try {
+                // Request microphone permission
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                stream.getTracks().forEach(track => track.stop()); // Stop for now
+
+                ws = new WebSocket('ws://localhost:8000/ws');
+
+                ws.onopen = () => {
+                    updateStatus('Connected - Ready to record', 'connected');
+                    connectBtn.disabled = true;
+                    recordBtn.disabled = false;
+                    logEvent('WebSocket connected');
+                };
+
+                ws.onmessage = async (event) => {
+                    const data = JSON.parse(event.data);
+                    logEvent(`Received: ${data.type}`);
+
+                    if (data.type === 'ready') {
+                        console.log('Server is ready');
+                    } else if (data.type === 'response.audio.delta') {
+                        // Accumulate audio chunks
+                        receivedAudioChunks.push(data.delta);
+                    } else if (data.type === 'response.audio_transcript.delta') {
+                        // Update assistant transcript
+                        if (assistantTranscript.classList.contains('empty')) {
+                            assistantTranscript.classList.remove('empty');
+                            assistantTranscript.textContent = data.delta;
+                        } else {
+                            assistantTranscript.textContent += data.delta;
+                        }
+                    } else if (data.type === 'response_complete') {
+                        updateStatus('Response complete - Ready to record', 'connected');
+                        if (data.transcript) {
+                            assistantTranscript.textContent = data.transcript;
+                            assistantTranscript.classList.remove('empty');
+                        }
+                        
+                        // Play the accumulated audio
+                        if (receivedAudioChunks.length > 0) {
+                            await playAudioChunks(receivedAudioChunks);
+                            receivedAudioChunks = [];
+                        }
+                        
+                        recordBtn.disabled = false;
+                    } else if (data.type === 'conversation.item.input_audio_transcription.completed') {
+                        // User's speech transcript
+                        if (data.transcript) {
+                            userTranscript.textContent = data.transcript;
+                            userTranscript.classList.remove('empty');
+                        }
+                    } else if (data.type === 'error') {
+                        updateStatus(`Error: ${data.message}`, 'disconnected');
+                        console.error('Error:', data.message);
+                    }
+                };
+
+                ws.onclose = () => {
+                    updateStatus('Disconnected', 'disconnected');
+                    connectBtn.disabled = false;
+                    recordBtn.disabled = true;
+                    stopBtn.disabled = true;
+                    logEvent('WebSocket disconnected');
+                };
+
+                ws.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    updateStatus('Connection error', 'disconnected');
+                    logEvent('WebSocket error');
+                };
+
+            } catch (err) {
+                console.error('Error accessing microphone:', err);
+                alert('Could not access microphone. Please grant permission.');
+            }
+        };
+
+        recordBtn.onclick = async () => {
+            try {
+                audioChunks = [];
+                receivedAudioChunks = [];
+                
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        sampleRate: 24000,
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true
+                    } 
+                });
+
+                mediaRecorder = new MediaRecorder(stream);
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    updateStatus('Processing audio...', 'processing');
+                    
+                    // Stop all tracks
+                    stream.getTracks().forEach(track => track.stop());
+                    
+                    // Create a blob from recorded chunks
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    
+                    // Convert to PCM16
+                    const pcm16Data = await convertToPCM16(audioBlob);
+                    
+                    // Send to server
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(pcm16Data);
+                        logEvent('Sent audio to server');
+                        updateStatus('Waiting for response...', 'processing');
+                    }
+                };
+
+                mediaRecorder.start();
+                startTimer();
+                updateStatus('Recording... Speak now', 'recording');
+                recordBtn.disabled = true;
+                stopBtn.disabled = false;
+                logEvent('Recording started');
+
+            } catch (err) {
+                console.error('Error starting recording:', err);
+                alert('Could not start recording. Please check microphone permissions.');
+            }
+        };
+
+        stopBtn.onclick = () => {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                stopBtn.disabled = true;
+                stopTimer();
+                logEvent('Recording stopped');
+            }
+        };
+
+        async function convertToPCM16(audioBlob) {
+            // Create an audio context
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+            }
+
+            // Convert blob to array buffer
+            const arrayBuffer = await audioBlob.arrayBuffer();
+            
+            // Decode audio data
+            const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+            
+            // Get the audio data (first channel)
+            const channelData = audioBuffer.getChannelData(0);
+            
+            // Convert to 16-bit PCM
+            const pcm16 = new Int16Array(channelData.length);
+            for (let i = 0; i < channelData.length; i++) {
+                // Clamp to [-1, 1] and convert to 16-bit integer
+                const s = Math.max(-1, Math.min(1, channelData[i]));
+                pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            
+            return pcm16.buffer;
+        }
+
+        async function playAudioChunks(base64Chunks) {
+            try {
+                // Combine all base64 chunks
+                const combinedBase64 = base64Chunks.join('');
+                
+                // Convert base64 to binary
+                const binaryString = atob(combinedBase64);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                
+                // Convert PCM16 to WAV
+                const wavBlob = createWavBlob(bytes, 24000);
+                const audioUrl = URL.createObjectURL(wavBlob);
+                
+                audioPlayer.src = audioUrl;
+                audioPlayerContainer.style.display = 'block';
+                audioPlayer.play();
+                
+                logEvent('Playing audio response');
+                
+            } catch (err) {
+                console.error('Error playing audio:', err);
+                logEvent('Error playing audio');
+            }
+        }
+
+        function createWavBlob(pcm16Data, sampleRate) {
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = sampleRate * numChannels * bitsPerSample / 8;
+            const blockAlign = numChannels * bitsPerSample / 8;
+            const dataSize = pcm16Data.length;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            // WAV header
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            // PCM data
+            const pcmView = new Uint8Array(buffer, 44);
+            pcmView.set(pcm16Data);
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+    </script>
+</body>
+</html>
+
