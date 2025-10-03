@@ -138,7 +138,7 @@ async def websocket_endpoint(websocket: WebSocket):
                         logger.debug(f"Response transcript: {''.join(transcript_chunks)}")
                                 
                     except websockets.exceptions.ConnectionClosed:
-                        logger.warning("OpenAI connection closed")
+                        logger.info("OpenAI connection closed")
                         await websocket.send_json({"type": "error", "message": "OpenAI connection closed"})
                     
             elif "text" in data:
