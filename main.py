@@ -2,6 +2,7 @@ import json
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 import websockets
+from loguru import logger
 from config import settings
 
 app = FastAPI(title="Audio-to-Audio Chat")
@@ -43,7 +44,7 @@ async def websocket_endpoint(websocket: WebSocket):
             data = await websocket.receive()
             
             if "bytes" in data:
-                print("Received audio data from client, connecting to OpenAI...")
+                logger.info("Received audio data from client, connecting to OpenAI...")
                 
                 # Connect to OpenAI Realtime API
                 async with websockets.connect(
@@ -51,7 +52,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     additional_headers=headers
                 ) as openai_ws:
                     
-                    print("Connected to OpenAI Realtime API")
+                    logger.success("Connected to OpenAI Realtime API")
                     
                     # Send initial session configuration
                     session_update = {
@@ -81,6 +82,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     commit = {
                         "type": "input_audio_buffer.commit"
                     }
+                    logger.debug(f"Committing audio buffer: {commit}")
                     await openai_ws.send(json.dumps(commit))
                     
                     # Create a response
@@ -101,7 +103,7 @@ async def websocket_endpoint(websocket: WebSocket):
                             message = await openai_ws.recv()
                             event = json.loads(message)
                             
-                            print(f"Received event: {event.get('type')}")
+                            logger.debug(f"Received event: {event.get('type')}")
                             
                             # Forward all events to client for transparency
                             await websocket.send_json(event)
@@ -116,15 +118,18 @@ async def websocket_endpoint(websocket: WebSocket):
                             
                             # When response is done, signal completion
                             if event.get("type") == "response.done":
-                                print("Response complete")
+                                logger.info("Response complete")
                                 await websocket.send_json({
                                     "type": "response_complete",
                                     "transcript": "".join(transcript_chunks)
                                 })
                                 break
+                        
+                        logger.info("Response complete")
+                        logger.debug(f"Response transcript: {''.join(transcript_chunks)}")
                                 
                     except websockets.exceptions.ConnectionClosed:
-                        print("OpenAI connection closed")
+                        logger.warning("OpenAI connection closed")
                         await websocket.send_json({"type": "error", "message": "OpenAI connection closed"})
                     
             elif "text" in data:
@@ -134,11 +139,9 @@ async def websocket_endpoint(websocket: WebSocket):
                     await websocket.send_json({"type": "pong"})
                     
     except WebSocketDisconnect:
-        print("Client disconnected")
+        logger.info("Client disconnected")
     except Exception as e:
-        print(f"Error in websocket connection: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.exception(f"Error in websocket connection: {e}")
         try:
             await websocket.send_json({"type": "error", "message": str(e)})
         except Exception:
