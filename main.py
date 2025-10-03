@@ -149,12 +149,12 @@ async def websocket_endpoint(websocket: WebSocket):
                     
     except WebSocketDisconnect:
         logger.info("Client disconnected")
-    except Exception as e:
-        logger.exception(f"Error in websocket connection: {e}")
+    except Exception:
+        logger.error("WebSocket connection closed.")
         try:
-            await websocket.send_json({"type": "error", "message": str(e)})
+            await websocket.send_json({"type": "error", "message": "WebSocket connection closed."})
         except Exception:
-            pass
+            logger.error("Error sending error message to client.")
 
 
 if __name__ == "__main__":
