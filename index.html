@@ -252,7 +252,7 @@
             <audio id="audioPlayer" controls></audio>
         </div>
 
-        <div class="events-log" style="display: none;">
+        <div class="events-log">
             <h3>Event Log (Debug)</h3>
             <div id="eventsLog"></div>
         </div>
@@ -340,6 +340,12 @@
                 ws.onmessage = async (event) => {
                     const data = JSON.parse(event.data);
                     console.log('[WebSocket] Received message:', data.type, data);
+                    
+                    // Special logging for any transcript-related events
+                    if (data.type && (data.type.includes('transcript') || data.type.includes('input_audio'))) {
+                        console.log('[🔍 TRANSCRIPT EVENT] Type:', data.type, '| Full data:', data);
+                    }
+                    
                     logEvent(`Received: ${data.type}`);
 
                     if (data.type === 'ready') {
@@ -375,12 +381,52 @@
                         
                         recordBtn.disabled = false;
                     } else if (data.type === 'conversation.item.input_audio_transcription.completed') {
-                        // User's speech transcript
-                        console.log('[Transcript] User transcript:', data.transcript);
+                        // User's speech transcript - completed event
+                        console.log('[USER TRANSCRIPT] ✅ Received input_audio_transcription.completed event');
+                        console.log('[USER TRANSCRIPT] Full event data:', JSON.stringify(data, null, 2));
+                        console.log('[USER TRANSCRIPT] Transcript text:', data.transcript);
+                        
                         if (data.transcript) {
+                            console.log('[USER TRANSCRIPT] Setting user transcript to:', data.transcript);
                             userTranscript.textContent = data.transcript;
                             userTranscript.classList.remove('empty');
+                            logEvent(`User said: ${data.transcript}`);
+                        } else {
+                            console.warn('[USER TRANSCRIPT] ⚠️ Transcript field is empty or missing');
                         }
+                    } else if (data.type === 'conversation.item.input_audio_transcription.delta') {
+                        // User's speech transcript - delta event (streaming)
+                        console.log('[USER TRANSCRIPT] ✅ Received input_audio_transcription.delta event');
+                        console.log('[USER TRANSCRIPT] Delta:', data.delta);
+                        
+                        if (data.delta) {
+                            if (userTranscript.classList.contains('empty')) {
+                                userTranscript.classList.remove('empty');
+                                userTranscript.textContent = data.delta;
+                            } else {
+                                userTranscript.textContent += data.delta;
+                            }
+                        }
+                    } else if (data.type === 'conversation.item.created' && data.item?.content) {
+                        // Check if this event contains user input transcription
+                        console.log('[USER TRANSCRIPT] Checking conversation.item.created event');
+                        console.log('[USER TRANSCRIPT] Item data:', JSON.stringify(data.item, null, 2));
+                        
+                        const content = data.item.content;
+                        if (Array.isArray(content)) {
+                            for (const contentItem of content) {
+                                if (contentItem.type === 'input_audio' && contentItem.transcript) {
+                                    console.log('[USER TRANSCRIPT] ✅ Found transcript in conversation.item.created:', contentItem.transcript);
+                                    userTranscript.textContent = contentItem.transcript;
+                                    userTranscript.classList.remove('empty');
+                                    logEvent(`User said: ${contentItem.transcript}`);
+                                }
+                            }
+                        }
+                    } else if (data.type && data.type.includes('input_audio')) {
+                        // Catch any other input_audio related events
+                        console.log('[USER TRANSCRIPT] 📝 Other input_audio event detected:', data.type);
+                        console.log('[USER TRANSCRIPT] Event details:', JSON.stringify(data, null, 2));
                     } else if (data.type === 'error') {
                         console.error('[Error] Server error:', data.message);
                         updateStatus(`Error: ${data.message}`, 'disconnected');
@@ -454,6 +500,7 @@
                     // Send to server
                     if (ws && ws.readyState === WebSocket.OPEN) {
                         console.log('[Record] Sending audio to server via WebSocket');
+                        console.log('[Record] 🎤 Waiting for user transcript from OpenAI...');
                         ws.send(pcm16Data);
                         logEvent('Sent audio to server');
                         updateStatus('Waiting for response...', 'processing');
