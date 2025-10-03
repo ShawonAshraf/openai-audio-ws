@@ -123,29 +123,119 @@
             box-shadow: 0 5px 15px rgba(245, 87, 108, 0.4);
         }
 
-        .transcript-section {
-            margin-top: 20px;
+        .animation-section {
+            margin-top: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
         }
 
-        .transcript-section h3 {
+        .voice-animation-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .voice-animation-container h3 {
             color: #333;
-            margin-bottom: 10px;
             font-size: 1.1rem;
+            margin: 0;
         }
 
-        .transcript {
-            background: #f8f9fa;
-            border-radius: 10px;
-            padding: 15px;
-            min-height: 60px;
-            color: #555;
-            line-height: 1.6;
-            font-size: 0.95rem;
+        .voice-visualizer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            height: 80px;
+            width: 100%;
+            max-width: 300px;
         }
 
-        .transcript.empty {
-            color: #aaa;
-            font-style: italic;
+        .voice-bar {
+            width: 5px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 3px;
+            height: 10px;
+            transition: height 0.1s ease;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.3);
+        }
+
+        .voice-visualizer.active .voice-bar {
+            animation: wave 1.2s ease-in-out infinite;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .voice-visualizer.breathing .voice-bar {
+            animation: breathe 2s ease-in-out infinite;
+        }
+
+        .voice-visualizer.assistant .voice-bar {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 0 10px rgba(245, 87, 108, 0.3);
+        }
+
+        .voice-visualizer.assistant.active .voice-bar {
+            box-shadow: 0 0 20px rgba(245, 87, 108, 0.6);
+        }
+
+        @keyframes wave {
+            0%, 100% {
+                height: 10px;
+            }
+            50% {
+                height: 60px;
+            }
+        }
+
+        @keyframes breathe {
+            0%, 100% {
+                height: 10px;
+                opacity: 0.5;
+            }
+            50% {
+                height: 20px;
+                opacity: 0.8;
+            }
+        }
+
+        /* Different delays and heights for each bar to create wave effect */
+        .voice-bar:nth-child(1) { animation-delay: 0s; }
+        .voice-bar:nth-child(2) { animation-delay: 0.1s; }
+        .voice-bar:nth-child(3) { animation-delay: 0.15s; }
+        .voice-bar:nth-child(4) { animation-delay: 0.2s; }
+        .voice-bar:nth-child(5) { animation-delay: 0.25s; }
+        .voice-bar:nth-child(6) { animation-delay: 0.3s; }
+        .voice-bar:nth-child(7) { animation-delay: 0.25s; }
+        .voice-bar:nth-child(8) { animation-delay: 0.2s; }
+        .voice-bar:nth-child(9) { animation-delay: 0.15s; }
+        .voice-bar:nth-child(10) { animation-delay: 0.1s; }
+        .voice-bar:nth-child(11) { animation-delay: 0.05s; }
+
+        /* Vary wave heights for more natural look */
+        .voice-visualizer.active .voice-bar:nth-child(1) { animation-name: wave1; }
+        .voice-visualizer.active .voice-bar:nth-child(3) { animation-name: wave2; }
+        .voice-visualizer.active .voice-bar:nth-child(5) { animation-name: wave3; }
+        .voice-visualizer.active .voice-bar:nth-child(7) { animation-name: wave3; }
+        .voice-visualizer.active .voice-bar:nth-child(9) { animation-name: wave2; }
+        .voice-visualizer.active .voice-bar:nth-child(11) { animation-name: wave1; }
+
+        @keyframes wave1 {
+            0%, 100% { height: 10px; }
+            50% { height: 45px; }
+        }
+
+        @keyframes wave2 {
+            0%, 100% { height: 10px; }
+            50% { height: 70px; }
+        }
+
+        @keyframes wave3 {
+            0%, 100% { height: 10px; }
+            50% { height: 55px; }
         }
 
         .audio-player {
@@ -211,14 +301,40 @@
             <button id="stopBtn" class="btn-danger" disabled>Stop Recording</button>
         </div>
 
-        <div class="transcript-section">
-            <h3>User (You):</h3>
-            <div id="userTranscript" class="transcript empty">Your speech will appear here...</div>
-        </div>
+        <div class="animation-section">
+            <div class="voice-animation-container">
+                <h3>You</h3>
+                <div id="userVisualizer" class="voice-visualizer">
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                </div>
+            </div>
 
-        <div class="transcript-section">
-            <h3>Assistant:</h3>
-            <div id="assistantTranscript" class="transcript empty">Assistant response will appear here...</div>
+            <div class="voice-animation-container">
+                <h3>Assistant</h3>
+                <div id="assistantVisualizer" class="voice-visualizer assistant">
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                    <div class="voice-bar"></div>
+                </div>
+            </div>
         </div>
 
         <div id="audioPlayerContainer" style="display: none;">
@@ -238,14 +354,50 @@
         const connectBtn = document.getElementById('connectBtn');
         const recordBtn = document.getElementById('recordBtn');
         const stopBtn = document.getElementById('stopBtn');
-        const userTranscript = document.getElementById('userTranscript');
-        const assistantTranscript = document.getElementById('assistantTranscript');
+        const userVisualizer = document.getElementById('userVisualizer');
+        const assistantVisualizer = document.getElementById('assistantVisualizer');
         const audioPlayer = document.getElementById('audioPlayer');
         const audioPlayerContainer = document.getElementById('audioPlayerContainer');
         const recordingDot = document.getElementById('recordingDot');
         const timerDisplay = document.getElementById('timer');
 
         let receivedAudioChunks = [];
+
+        // Animation control functions
+        function startUserAnimation() {
+            console.log('[Animation] 🎤 Starting user voice animation');
+            userVisualizer.classList.remove('breathing');
+            userVisualizer.classList.add('active');
+        }
+
+        function stopUserAnimation() {
+            console.log('[Animation] 🛑 Stopping user voice animation');
+            userVisualizer.classList.remove('active');
+            userVisualizer.classList.remove('breathing');
+        }
+
+        function startAssistantAnimation() {
+            console.log('[Animation] 🤖 Starting assistant voice animation');
+            assistantVisualizer.classList.remove('breathing');
+            assistantVisualizer.classList.add('active');
+        }
+
+        function stopAssistantAnimation() {
+            console.log('[Animation] 🛑 Stopping assistant voice animation');
+            assistantVisualizer.classList.remove('active');
+            assistantVisualizer.classList.remove('breathing');
+        }
+
+        function startBreathingAnimation() {
+            console.log('[Animation] 💭 Starting breathing animation (waiting for response)');
+            assistantVisualizer.classList.remove('active');
+            assistantVisualizer.classList.add('breathing');
+        }
+
+        function stopBreathingAnimation() {
+            console.log('[Animation] 🛑 Stopping breathing animation');
+            assistantVisualizer.classList.remove('breathing');
+        }
 
         function updateStatus(text, className) {
             statusDiv.textContent = text;
@@ -313,32 +465,34 @@
                     if (data.type === 'ready') {
                         console.log('[Server] Server is ready');
                     } else if (data.type === 'response.audio.delta') {
-                        // Accumulate audio chunks
+                        // Accumulate audio chunks and start assistant animation
                         console.log('[Audio] Received audio delta, chunk size:', data.delta.length);
                         receivedAudioChunks.push(data.delta);
-                    } else if (data.type === 'response.audio_transcript.delta') {
-                        // Update assistant transcript
-                        console.log('[Transcript] Assistant delta:', data.delta);
-                        if (assistantTranscript.classList.contains('empty')) {
-                            assistantTranscript.classList.remove('empty');
-                            assistantTranscript.textContent = data.delta;
-                        } else {
-                            assistantTranscript.textContent += data.delta;
+                        
+                        // Start assistant animation on first audio chunk
+                        if (receivedAudioChunks.length === 1) {
+                            stopBreathingAnimation();
+                            startAssistantAnimation();
                         }
+                    } else if (data.type === 'response.audio_transcript.delta') {
+                        // Assistant is speaking
+                        console.log('[Transcript] Assistant delta:', data.delta);
                     } else if (data.type === 'response_complete') {
                         console.log('[Response] Response complete. Total audio chunks:', receivedAudioChunks.length);
                         console.log('[Response] Transcript:', data.transcript);
                         updateStatus('Response complete - Ready to record', 'connected');
-                        if (data.transcript) {
-                            assistantTranscript.textContent = data.transcript;
-                            assistantTranscript.classList.remove('empty');
-                        }
+                        
+                        // Stop breathing animation
+                        stopBreathingAnimation();
                         
                         // Play the accumulated audio
                         if (receivedAudioChunks.length > 0) {
                             console.log('[Audio] Playing accumulated audio chunks...');
                             await playAudioChunks(receivedAudioChunks);
                             receivedAudioChunks = [];
+                        } else {
+                            // No audio to play, stop animation immediately
+                            stopAssistantAnimation();
                         }
                         
                         recordBtn.disabled = false;
@@ -349,9 +503,7 @@
                         console.log('[USER TRANSCRIPT] Transcript text:', data.transcript);
                         
                         if (data.transcript) {
-                            console.log('[USER TRANSCRIPT] Setting user transcript to:', data.transcript);
-                            userTranscript.textContent = data.transcript;
-                            userTranscript.classList.remove('empty');
+                            console.log('[USER TRANSCRIPT] User said:', data.transcript);
                             logEvent(`User said: ${data.transcript}`);
                         } else {
                             console.warn('[USER TRANSCRIPT] ⚠️ Transcript field is empty or missing');
@@ -360,15 +512,6 @@
                         // User's speech transcript - delta event (streaming)
                         console.log('[USER TRANSCRIPT] ✅ Received input_audio_transcription.delta event');
                         console.log('[USER TRANSCRIPT] Delta:', data.delta);
-                        
-                        if (data.delta) {
-                            if (userTranscript.classList.contains('empty')) {
-                                userTranscript.classList.remove('empty');
-                                userTranscript.textContent = data.delta;
-                            } else {
-                                userTranscript.textContent += data.delta;
-                            }
-                        }
                     } else if (data.type === 'conversation.item.created' && data.item?.content) {
                         // Check if this event contains user input transcription
                         console.log('[USER TRANSCRIPT] Checking conversation.item.created event');
@@ -379,8 +522,6 @@
                             for (const contentItem of content) {
                                 if (contentItem.type === 'input_audio' && contentItem.transcript) {
                                     console.log('[USER TRANSCRIPT] ✅ Found transcript in conversation.item.created:', contentItem.transcript);
-                                    userTranscript.textContent = contentItem.transcript;
-                                    userTranscript.classList.remove('empty');
                                     logEvent(`User said: ${contentItem.transcript}`);
                                 }
                             }
@@ -392,6 +533,9 @@
                     } else if (data.type === 'error') {
                         console.error('[Error] Server error:', data.message);
                         updateStatus(`Error: ${data.message}`, 'disconnected');
+                        stopUserAnimation();
+                        stopAssistantAnimation();
+                        stopBreathingAnimation();
                     }
                 };
 
@@ -402,6 +546,11 @@
                     recordBtn.disabled = true;
                     stopBtn.disabled = true;
                     logEvent('WebSocket disconnected');
+                    
+                    // Stop all animations
+                    stopUserAnimation();
+                    stopAssistantAnimation();
+                    stopBreathingAnimation();
                 };
 
                 ws.onerror = (error) => {
@@ -446,6 +595,9 @@
                     console.log('[Record] Recording stopped. Processing audio...');
                     updateStatus('Processing audio...', 'processing');
                     
+                    // Stop user animation
+                    stopUserAnimation();
+                    
                     // Stop all tracks
                     stream.getTracks().forEach(track => track.stop());
                     console.log('[Record] Audio tracks stopped');
@@ -466,6 +618,9 @@
                         ws.send(pcm16Data);
                         logEvent('Sent audio to server');
                         updateStatus('Waiting for response...', 'processing');
+                        
+                        // Start breathing animation while waiting
+                        startBreathingAnimation();
                     } else {
                         console.error('[Record] WebSocket not open, cannot send audio');
                     }
@@ -478,6 +633,9 @@
                 recordBtn.disabled = true;
                 stopBtn.disabled = false;
                 logEvent('Recording started');
+                
+                // Start user animation
+                startUserAnimation();
 
             } catch (err) {
                 console.error('[Record] Error starting recording:', err);
@@ -552,14 +710,28 @@
                 
                 audioPlayer.src = audioUrl;
                 audioPlayerContainer.style.display = 'block';
+                
+                // Stop animation when audio ends
+                audioPlayer.onended = () => {
+                    console.log('[Playback] Audio playback completed');
+                    stopAssistantAnimation();
+                };
+                
+                // Handle errors
+                audioPlayer.onerror = (err) => {
+                    console.error('[Playback] Audio playback error:', err);
+                    stopAssistantAnimation();
+                };
+                
                 console.log('[Playback] Starting audio playback...');
-                audioPlayer.play();
+                await audioPlayer.play();
                 
                 logEvent('Playing audio response');
                 
             } catch (err) {
                 console.error('[Playback] Error playing audio:', err);
                 logEvent('Error playing audio');
+                stopAssistantAnimation();
             }
         }
 
