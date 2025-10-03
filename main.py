@@ -66,7 +66,7 @@ async def websocket_endpoint(websocket: WebSocket):
                         "type": "session.update",
                         "session": {
                             "modalities": ["text", "audio"],
-                            "instructions": "You are a helpful AI assistant. Have a natural conversation with the user.",
+                            "instructions": "You are a helpful AI assistant. Have a natural conversation with the user in English.",
                             "voice": "alloy",
                             "input_audio_format": "pcm16",
                             "output_audio_format": "pcm16",
